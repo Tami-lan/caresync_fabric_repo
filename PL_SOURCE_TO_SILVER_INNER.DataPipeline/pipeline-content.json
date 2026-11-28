@@ -61,92 +61,6 @@
         "dependsOn": []
       },
       {
-        "type": "Copy",
-        "typeProperties": {
-          "source": {
-            "type": "PostgreSqlSource",
-            "query": {
-              "value": "select * from public.@{activity('Read Table Details').output.firstRow.source_table_name}\n@{\n    if(equals(activity('Read Table Details').output.firstRow.load_type,'FULL')\n,'' \n,concat(' where ', activity('Read Table Details').output.firstRow.watermark_column, ' > ','''',variables('watermark_value'),'''') \n)\n}",
-              "type": "Expression"
-            },
-            "queryTimeout": "02:00:00",
-            "datasetSettings": {
-              "type": "PostgreSqlTable",
-              "schema": [],
-              "externalReferences": {
-                "connection": "e438fbab-94f3-47f1-b982-b68e54bea5dc"
-              },
-              "annotations": []
-            }
-          },
-          "sink": {
-            "type": "ParquetSink",
-            "formatSettings": {
-              "type": "ParquetWriteSettings",
-              "enableVertiParquet": true
-            },
-            "storeSettings": {
-              "type": "AzureBlobStorageWriteSettings"
-            },
-            "datasetSettings": {
-              "type": "Parquet",
-              "typeProperties": {
-                "location": {
-                  "type": "LakehouseLocation",
-                  "folderPath": {
-                    "value": "@concat('landing',\n'/',\nactivity('Read Table Details').output.firstRow.source_system,\n'/',\nactivity('Read Table Details').output.firstRow.source_table_name,\n'/',\nvariables('start_time'))",
-                    "type": "Expression"
-                  }
-                },
-                "compressionCodec": "snappy"
-              },
-              "schema": [],
-              "connectionSettings": {
-                "name": "caresync_project_lh",
-                "properties": {
-                  "type": "Lakehouse",
-                  "typeProperties": {
-                    "artifactId": "7acd945a-ac99-99c3-42d6-ef063001ca4f",
-                    "workspaceId": "00000000-0000-0000-0000-000000000000",
-                    "rootFolder": "Files"
-                  },
-                  "externalReferences": {
-                    "connection": "30a923d4-6c73-42fe-a4ef-040af1ac9c55"
-                  },
-                  "annotations": []
-                }
-              },
-              "annotations": []
-            }
-          },
-          "translator": {
-            "type": "TabularTranslator",
-            "typeConversion": true,
-            "typeConversionSettings": {
-              "allowDataTruncation": true,
-              "treatBooleanAsNumber": false
-            }
-          },
-          "enableStaging": false
-        },
-        "policy": {
-          "timeout": "0.12:00:00",
-          "retry": 0,
-          "retryIntervalInSeconds": 30,
-          "secureInput": false,
-          "secureOutput": false
-        },
-        "name": "Source to Landing Ingestion",
-        "dependsOn": [
-          {
-            "activity": "Check load type and Set watermark value",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ]
-      },
-      {
         "type": "TridentNotebook",
         "typeProperties": {
           "notebookId": "d0331cf3-9550-81ce-4dd7-9840d6138917",
@@ -172,6 +86,13 @@
                 "type": "Expression"
               },
               "type": "string"
+            },
+            "source_file_format": {
+              "value": {
+                "value": "@coalesce(activity('Read Table Details').output.firstRow.source_file_format,'')\n",
+                "type": "Expression"
+              },
+              "type": "string"
             }
           }
         },
@@ -185,7 +106,7 @@
         "name": "Landing To Bronze",
         "dependsOn": [
           {
-            "activity": "Source to Landing Ingestion",
+            "activity": "Check Source System",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -435,6 +356,208 @@
         "dependsOn": [
           {
             "activity": "Bronze To Silver",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Switch",
+        "typeProperties": {
+          "on": {
+            "value": "@activity('Read Table Details').output.firstRow.source_system",
+            "type": "Expression"
+          },
+          "cases": [
+            {
+              "value": "neon_postgres",
+              "activities": [
+                {
+                  "type": "Copy",
+                  "typeProperties": {
+                    "source": {
+                      "type": "PostgreSqlSource",
+                      "query": {
+                        "value": "select * from public.@{activity('Read Table Details').output.firstRow.source_table_name}\n@{\n    if(equals(activity('Read Table Details').output.firstRow.load_type,'FULL')\n,'' \n,concat(' where ', activity('Read Table Details').output.firstRow.watermark_column, ' > ','''',variables('watermark_value'),'''') \n)\n}",
+                        "type": "Expression"
+                      },
+                      "queryTimeout": "02:00:00",
+                      "datasetSettings": {
+                        "type": "PostgreSqlTable",
+                        "schema": [],
+                        "externalReferences": {
+                          "connection": "e438fbab-94f3-47f1-b982-b68e54bea5dc"
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "sink": {
+                      "type": "ParquetSink",
+                      "formatSettings": {
+                        "type": "ParquetWriteSettings",
+                        "enableVertiParquet": true
+                      },
+                      "storeSettings": {
+                        "type": "AzureBlobStorageWriteSettings"
+                      },
+                      "datasetSettings": {
+                        "type": "Parquet",
+                        "typeProperties": {
+                          "location": {
+                            "type": "LakehouseLocation",
+                            "folderPath": {
+                              "value": "@concat('landing',\n'/',\nactivity('Read Table Details').output.firstRow.source_system,\n'/',\nactivity('Read Table Details').output.firstRow.source_table_name,\n'/',\nvariables('start_time'))",
+                              "type": "Expression"
+                            }
+                          },
+                          "compressionCodec": "snappy"
+                        },
+                        "schema": [],
+                        "connectionSettings": {
+                          "name": "caresync_project_lh",
+                          "properties": {
+                            "type": "Lakehouse",
+                            "typeProperties": {
+                              "artifactId": "7acd945a-ac99-99c3-42d6-ef063001ca4f",
+                              "workspaceId": "00000000-0000-0000-0000-000000000000",
+                              "rootFolder": "Files"
+                            },
+                            "externalReferences": {
+                              "connection": "30a923d4-6c73-42fe-a4ef-040af1ac9c55"
+                            },
+                            "annotations": []
+                          }
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "translator": {
+                      "type": "TabularTranslator",
+                      "typeConversion": true,
+                      "typeConversionSettings": {
+                        "allowDataTruncation": true,
+                        "treatBooleanAsNumber": false
+                      }
+                    },
+                    "enableStaging": false
+                  },
+                  "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "name": "Source to Landing Ingestion",
+                  "dependsOn": []
+                }
+              ]
+            },
+            {
+              "value": "adls_csv",
+              "activities": [
+                {
+                  "type": "Copy",
+                  "typeProperties": {
+                    "source": {
+                      "type": "BinarySource",
+                      "formatSettings": {
+                        "type": "BinaryReadSettings"
+                      },
+                      "storeSettings": {
+                        "type": "LakehouseReadSettings",
+                        "recursive": true,
+                        "deleteFilesAfterCompletion": false,
+                        "modifiedDatetimeStart": {
+                          "value": "@variables('watermark_value')",
+                          "type": "Expression"
+                        }
+                      },
+                      "datasetSettings": {
+                        "type": "Binary",
+                        "typeProperties": {
+                          "location": {
+                            "type": "LakehouseLocation",
+                            "folderPath": {
+                              "value": "@concat('source', '/', activity('Read Table Details').output.firstRow.source_path)",
+                              "type": "Expression"
+                            }
+                          }
+                        },
+                        "connectionSettings": {
+                          "name": "caresync_project_lh",
+                          "properties": {
+                            "type": "Lakehouse",
+                            "typeProperties": {
+                              "artifactId": "7acd945a-ac99-99c3-42d6-ef063001ca4f",
+                              "workspaceId": "00000000-0000-0000-0000-000000000000",
+                              "rootFolder": "Files"
+                            },
+                            "externalReferences": {
+                              "connection": "30a923d4-6c73-42fe-a4ef-040af1ac9c55"
+                            },
+                            "annotations": []
+                          }
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "sink": {
+                      "type": "BinarySink",
+                      "storeSettings": {
+                        "type": "LakehouseWriteSettings"
+                      },
+                      "datasetSettings": {
+                        "type": "Binary",
+                        "typeProperties": {
+                          "location": {
+                            "type": "LakehouseLocation",
+                            "folderPath": {
+                              "value": "@concat('landing', '/', activity('Read Table Details').output.firstRow.source_system, '/', activity('Read Table Details').output.firstRow.source_table_name, '/', variables('start_time'))",
+                              "type": "Expression"
+                            }
+                          }
+                        },
+                        "connectionSettings": {
+                          "name": "caresync_project_lh",
+                          "properties": {
+                            "type": "Lakehouse",
+                            "typeProperties": {
+                              "artifactId": "7acd945a-ac99-99c3-42d6-ef063001ca4f",
+                              "workspaceId": "00000000-0000-0000-0000-000000000000",
+                              "rootFolder": "Files"
+                            },
+                            "externalReferences": {
+                              "connection": "30a923d4-6c73-42fe-a4ef-040af1ac9c55"
+                            },
+                            "annotations": []
+                          }
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "enableStaging": false
+                  },
+                  "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 3,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "name": "Source to Landing",
+                  "dependsOn": []
+                }
+              ]
+            }
+          ],
+          "defaultActivities": []
+        },
+        "name": "Check Source System",
+        "dependsOn": [
+          {
+            "activity": "Check load type and Set watermark value",
             "dependencyConditions": [
               "Succeeded"
             ]

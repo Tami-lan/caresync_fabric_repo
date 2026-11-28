@@ -38,6 +38,7 @@
 source_system ='neon_postgres'
 table_name='hospitals'
 landing_timestamp='2026-10-26_02:51:44'
+source_file_format ='csv'
 
 # METADATA ********************
 
@@ -48,7 +49,11 @@ landing_timestamp='2026-10-26_02:51:44'
 
 # CELL ********************
 
-landing_df=spark.read.format('parquet').load(f'Files/landing/{source_system}/{table_name}/{landing_timestamp}')
+if source_file_format =='csv':
+    landing_df=spark.read.format('csv').option('header',True).option('inferSchema',True).load(f'Files/landing/{source_system}/{table_name}/{landing_timestamp}')
+
+else:
+   landing_df=spark.read.format('parquet').load(f'Files/landing/{source_system}/{table_name}/{landing_timestamp}')
 
 display(landing_df)
 
